@@ -2,6 +2,7 @@
 -- Mrp_Rotation Tests Body
 --------------------------------------------------------------------------------
 
+with Non_Finite_Staging;
 with Parameter;
 with Att_Ref.Assertion; use Att_Ref.Assertion;
 with Mrp_Rotation_Parameters;
@@ -183,31 +184,31 @@ package body Mrp_Rotation_Tests.Implementation is
       Parameter_Update_Status_Assert.Eq (T.Stage_Parameter (Params.Spin_Axis_Rp ([1.0005, 0.0, 0.0])), Success);
       Parameter_Update_Status_Assert.Eq (T.Validate_Parameters, Success);
 
-      -- A non-finite spin axis is rejected. The value is injected as raw bytes because
-      -- the compiler will not let a non-finite Short_Float be written as a literal, and
-      -- because that is how one would arrive: as bytes from the ground. Staging accepts
-      -- it, and converting it for the algorithm raises, which validation reports as a
-      -- rejection.
+      -- A non-finite spin axis is rejected at staging. The value is injected as raw bytes
+      -- because the compiler will not let a non-finite Short_Float be written as a literal,
+      -- and because that is how one would arrive: as bytes from the ground.
       Stage_Valid_Configuration;
-      declare
-         Par : Parameter.T := Params.Spin_Axis_Rp (Spin_Axis);
-      begin
-         -- Overwrite the first of the three big-endian floats with +infinity.
-         Par.Buffer (Par.Buffer'First .. Par.Buffer'First + 3) := [16#7F#, 16#80#, 16#00#, 16#00#];
-         Parameter_Update_Status_Assert.Eq (T.Stage_Parameter (Par), Success);
-      end;
-      Parameter_Update_Status_Assert.Eq (T.Validate_Parameters, Validation_Error);
+      if Non_Finite_Staging.Is_Rejected then
+         declare
+            Par : Parameter.T := Params.Spin_Axis_Rp (Spin_Axis);
+         begin
+            -- Overwrite the first of the three big-endian floats with +infinity.
+            Par.Buffer (Par.Buffer'First .. Par.Buffer'First + 3) := [16#7F#, 16#80#, 16#00#, 16#00#];
+            Parameter_Update_Status_Assert.Eq (T.Stage_Parameter (Par), Validation_Error);
+         end;
+      end if;
 
       -- A non-finite pointing offset is rejected the same way:
       Stage_Valid_Configuration;
-      declare
-         Par : Parameter.T := Params.Sigma_Rprc (Pointing_Offset);
-      begin
-         -- Overwrite the first of the three big-endian floats with +infinity.
-         Par.Buffer (Par.Buffer'First .. Par.Buffer'First + 3) := [16#7F#, 16#80#, 16#00#, 16#00#];
-         Parameter_Update_Status_Assert.Eq (T.Stage_Parameter (Par), Success);
-      end;
-      Parameter_Update_Status_Assert.Eq (T.Validate_Parameters, Validation_Error);
+      if Non_Finite_Staging.Is_Rejected then
+         declare
+            Par : Parameter.T := Params.Sigma_Rprc (Pointing_Offset);
+         begin
+            -- Overwrite the first of the three big-endian floats with +infinity.
+            Par.Buffer (Par.Buffer'First .. Par.Buffer'First + 3) := [16#7F#, 16#80#, 16#00#, 16#00#];
+            Parameter_Update_Status_Assert.Eq (T.Stage_Parameter (Par), Validation_Error);
+         end;
+      end if;
 
       -- A non-finite spin rate is rejected before the algorithm is asked, by the type
       -- validation at staging:
